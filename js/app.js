@@ -1,8 +1,14 @@
 // Lógica do app: login, telas, pontos, ranking e diálogos
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){db=seed()}
-let tab_='home',screen=null,selectedStudent=null,confirmDelete=null,confirmDeleteStudent=null;
+let tab_='home',screen=null,selectedStudent=null,confirmDelete=null,confirmDeleteStudent=null,confirmRemove=null,lastEntry=null,lockedUntil=0,toastTimer=null;
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
-function toast(m){let t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
+function toast(m,undo){let t=document.getElementById('toast');
+ t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button onclick="undoLast()">Desfazer</button>':'');
+ t.style.display='flex';clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>t.style.display='none',undo?6000:3000)}
+function undoLast(){if(!lastEntry)return;
+ let i=db.history.indexOf(lastEntry);if(i>=0)db.history.splice(i,1);
+ lastEntry=null;save();render();toast('Desfeito.')}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function total(id){return db.history.filter(h=>h.studentId===id).reduce((a,h)=>a+h.points,0)}
 function me(){return db.users.find(u=>u.user===db.session)}
@@ -11,7 +17,7 @@ function authTab(t){
  regForm.classList.toggle('hidden',t!=='reg');
  segLogin.classList.toggle('on',t==='login');
  segReg.classList.toggle('on',t==='reg');}
-function go(t){tab_=t;screen=null;selectedStudent=null;confirmDelete=null;confirmDeleteStudent=null;render();window.scrollTo(0,0)}
+function go(t){tab_=t;screen=null;selectedStudent=null;confirmDelete=null;confirmDeleteStudent=null;confirmRemove=null;render();window.scrollTo(0,0)}
 function demo(r){db.session=r;save();go('home')}
 function login(){let u=loginUser.value.trim().toLowerCase(),p=loginPass.value;
  if(!db.users.some(x=>x.user===u&&x.pass===p))return toast('Usuário ou senha não conferem.');
@@ -28,25 +34,36 @@ function logout(){db.session=null;save();go('home')}
 function openScreen(s){screen=s;render()}
 function back(){screen=null;render()}
 function openDialog(id){selectedStudent=id;render()}
-function closeDialog(){selectedStudent=null;confirmDelete=null;confirmDeleteStudent=null;render()}
+function closeDialog(){selectedStudent=null;confirmDelete=null;confirmDeleteStudent=null;confirmRemove=null;render()}
 function askDeleteStudent(id){confirmDeleteStudent=id;render()}
 function deleteStudent(){let s=db.students.find(x=>x.id===confirmDeleteStudent);
  db.students=db.students.filter(x=>x.id!==confirmDeleteStudent);
  db.history=db.history.filter(h=>h.studentId!==confirmDeleteStudent);
  confirmDeleteStudent=null;selectedStudent=null;save();render();
  toast('Aluno excluído: '+(s?s.name:''));}
-function give(aid){let s=db.students.find(x=>x.id===selectedStudent),
+function give(aid){
+ if(Date.now()<lockedUntil)return toast('Calma — toque duplo bloqueado.');
+ lockedUntil=Date.now()+1000;
+ let s=db.students.find(x=>x.id===selectedStudent),
  a=db.actions.find(x=>x.id===aid);
- db.history.unshift({studentId:s.id,points:a.points,reason:a.name,
-  date:new Date().toLocaleDateString('pt-BR')});
- save();render();toast('+'+a.points+' pontos para '+s.name);}
+ lastEntry={studentId:s.id,points:a.points,reason:a.name,
+  date:new Date().toLocaleDateString('pt-BR')};
+ db.history.unshift(lastEntry);
+ save();render();toast('+'+a.points+' pontos para '+s.name+' ('+total(s.id)+')',true);}
 function removePts(){let s=db.students.find(x=>x.id===selectedStudent),
  p=parseInt(document.getElementById('rmP').value);
- if(isNaN(p)||p<=0)return toast('Informe a quantidade.');
- db.history.unshift({studentId:s.id,points:-p,
-  reason:document.getElementById('rmR').value.trim()||'Retirada de pontos',
-  date:new Date().toLocaleDateString('pt-BR')});
- save();render();toast('-'+p+' pontos de '+s.name);}
+ if(isNaN(p)||p<=0)return toast('Informe uma quantidade maior que zero.');
+ if(p>total(s.id))return toast(s.name+' só tem '+total(s.id)+' pontos — não dá pra retirar '+p+'.');
+ let reason=document.getElementById('rmR').value.trim()||'Retirada de pontos';
+ if(p>20){confirmRemove={points:p,reason};render();return}
+ doRemove(p,reason);}
+function doRemove(p,reason){let s=db.students.find(x=>x.id===selectedStudent);
+ lastEntry={studentId:s.id,points:-p,reason,
+  date:new Date().toLocaleDateString('pt-BR')};
+ db.history.unshift(lastEntry);confirmRemove=null;
+ save();render();toast('-'+p+' pontos de '+s.name+' ('+total(s.id)+')',true);}
+function confirmRemovePts(){if(confirmRemove)doRemove(confirmRemove.points,confirmRemove.reason)}
+function cancelRemove(){confirmRemove=null;render()}
 function addStudent(){let n=document.getElementById('stN').value.trim();
  if(!n)return toast('Digite o nome do aluno.');
  if(db.students.some(s=>s.name.toLowerCase()===n.toLowerCase()))return toast('Aluno já está na turma.');
@@ -54,6 +71,7 @@ function addStudent(){let n=document.getElementById('stN').value.trim();
 function addAction(){let n=document.getElementById('acN').value.trim(),
  p=parseInt(document.getElementById('acP').value);
  if(!n||isNaN(p))return toast('Digite o tipo de ponto e a quantidade.');
+ if(p<1||p>100)return toast('Os pontos devem ficar entre 1 e 100.');
  db.actions.push({id:db.nextId++,name:n,points:p});save();render();toast('Tipo de ponto criado.');}
 function askDelete(id){confirmDelete=id;render()}
 function deleteAction(){let a=db.actions.find(x=>x.id===confirmDelete);
@@ -133,10 +151,13 @@ function render(){
      '<div class="sheet-head" style="margin-top:18px"><b>'+esc(s.name)+'</b><button class="close" onclick="closeDialog()">×</button></div>'+
      '<div class="panel-points">'+total(s.id)+'</div><p style="margin:0">pontos acumulados</p>'+
      '<h2>Adicionar ponto</h2>'+
-     db.actions.map(x=>item(esc(x.name),'+'+x.points,'','give('+x.id+')')).join('')+
-     '<h2>Retirar pontos</h2><label>Quantidade</label><input id="rmP" type="number" placeholder="0">'+
+     db.actions.map(x=>'<div class="point-row"><span>'+esc(x.name)+'</span><b>+'+x.points+'</b>'+
+      '<button class="add-point-btn" onclick="give('+x.id+')">Adicionar</button></div>').join('')+
+     '<h2>Retirar pontos</h2><label>Quantidade (máx. '+total(s.id)+')</label><input id="rmP" type="number" min="1" max="'+total(s.id)+'" placeholder="0">'+
      '<label>Motivo</label><input id="rmR" placeholder="Motivo">'+
      '<button class="ghost" onclick="removePts()">Retirar pontos</button>'+
+     '<h2>Últimos pontos</h2>'+
+     (db.history.filter(h=>h.studentId===s.id).slice(0,4).map(h=>item(esc(h.reason),(h.points>0?'+':'')+h.points,esc(h.date))).join('')||'<p>Nenhum ainda.</p>')+
      '<button class="link" style="display:block;margin:18px auto 0;color:#dc2626;font-size:15px" onclick="askDeleteStudent('+s.id+')">Excluir aluno</button></aside>';
    }
    html+='</div>';
@@ -171,7 +192,14 @@ function render(){
   }
  }
  app.innerHTML=html;
- if(confirmDeleteStudent){
+ if(confirmRemove){
+  let s=db.students.find(x=>x.id===selectedStudent);
+  dialog.innerHTML='<div class="overlay"><div class="sheet">'+
+   '<div class="sheet-head"><b>Retirar '+confirmRemove.points+' pontos?</b></div>'+
+   '<p>É um valor alto. '+esc(s?s.name:'')+' ficaria com '+(total(selectedStudent)-confirmRemove.points)+' pontos.</p>'+
+   '<button class="danger" onclick="confirmRemovePts()">Retirar</button>'+
+   '<button class="ghost" onclick="cancelRemove()">Cancelar</button></div></div>';
+ }else if(confirmDeleteStudent){
   let s=db.students.find(x=>x.id===confirmDeleteStudent);
   dialog.innerHTML='<div class="overlay"><div class="sheet">'+
    '<div class="sheet-head"><b>Excluir aluno?</b></div>'+

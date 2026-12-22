@@ -381,3 +381,8 @@ button.link {
 .rank-bar{display:block;height:6px;border-radius:3px;background:#f3f4f6;margin-top:7px}
 .rank-bar span{display:block;height:6px;border-radius:3px;background:#111827}
 .rank-points{font-size:17px}
+.point-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #f3f4f6}
+.point-row span{flex:1;min-width:0}
+.add-point-btn{width:auto;margin:0;padding:9px 14px;border-radius:9px;font-size:14px}
+.toast{align-items:center;justify-content:space-between;gap:12px}
+.toast button{width:auto;margin:0;padding:0;background:none;color:#fff;font-size:14px;text-decoration:underline}
