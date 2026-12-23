@@ -318,7 +318,7 @@ function render(){
   $('auth').classList.toggle('hidden',!!m);
   $('app').classList.toggle('hidden',!m);
   $('logoutBtn').classList.toggle('hidden',!m);
-  $('subtitle').textContent=m&&klass?klass.name:'EBD — Escola Bíblica Dominical';
+  $('subtitle').textContent=m&&klass?klass.name:'Turma Pontos';
   if(!m){$('nav').classList.add('hidden');$('dialog').innerHTML='';return;}
 
   // Aluno ainda sem turma: pede o código
