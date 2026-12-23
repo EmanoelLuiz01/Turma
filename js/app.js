@@ -237,17 +237,6 @@ function undoLast(){
     if(error)throw error;
   },'Desfeito.');
 }
-function addStudent(){
-  let n=$('stN').value.trim();
-  if(!n)return toast('Digite o nome do aluno.');
-  if(students.some(s=>s.name.toLowerCase()===n.toLowerCase()))
-    return toast('Aluno já está na turma.');
-  screen=null;
-  run(async()=>{
-    let {error}=await sb.from('students').insert({class_id:klass.id,name:n});
-    if(error)throw error;
-  },n+' entrou na turma.');
-}
 function addAction(){
   let n=$('acN').value.trim(),p=parseInt($('acP').value);
   if(!n||isNaN(p))return toast('Digite o tipo de ponto e a quantidade.');
@@ -370,8 +359,8 @@ function render(){
        (students.length?students.map(s=>
         '<div class="item student-row'+(selectedStudent===s.id?' selected':'')+'" onclick="openDialog(\''+s.id+'\')"><span style="flex:1">'+esc(s.name)+'</span>'+
         '<button class="circle" aria-label="Adicionar ponto">+</button></div>').join('')
-        :'<p>Nenhum aluno ainda. Adicione o primeiro.</p>')+
-       '<button class="ghost" onclick="openScreen(\'addstudent\')">Adicionar aluno</button></div>';
+        :'<p>Nenhum aluno ainda.</p>')+
+       '<p>O aluno entra criando a conta dele e usando o código da turma: <b>'+esc(klass.code||'')+'</b></p></div>';
       if(selectedStudent){
         let s=students.find(x=>x.id===selectedStudent);
         if(s)html+='<aside class="side-panel">'+
@@ -390,12 +379,6 @@ function render(){
          '<button class="link" style="display:block;margin:18px auto 0;color:#dc2626;font-size:15px" onclick="askDeleteStudent(\''+s.id+'\')">Excluir aluno</button></aside>';
       }
       html+='</div>';
-    }
-    if(screen==='addstudent'){
-      html+=backBtn('Adicionar aluno')+
-       '<label>Nome completo</label><input id="stN" placeholder="Nome do aluno">'+
-       '<button onclick="addStudent()">Adicionar</button>'+
-       '<p>Se o aluno criar conta com o mesmo nome e entrar com o código da turma, os pontos dele se ligam à conta automaticamente.</p>';
     }
   }
   if(tab_==='more'){
