@@ -178,9 +178,11 @@ async function joinClass(){
 async function createClass(){
   let nome=$('newClassName').value.trim()||'EBD — Jovens';
   try{
-    await criarTurmaDoProfessor(nome);
-    await refresh();
-    toast('Turma "'+nome+'" criada!');
+    let turma=await criarTurmaDoProfessor(nome);
+    localStorage.setItem('turmaAtiva',turma.id);
+    await loadData();
+    createdClass=klass;
+    render();
   }catch(e){erro(e,'Não consegui criar a turma.');}
 }
 // Professor entra numa turma existente pelo código (vira professor dela)
@@ -196,6 +198,11 @@ async function joinClassAsTeacher(){
 }
 
 function goJoinClass(){tab_='more';screen='joinclass';render();window.scrollTo(0,0)}
+function copyCode(){
+  let code=createdClass?createdClass.code:(klass?klass.code:'');
+  if(navigator.clipboard)navigator.clipboard.writeText(code||'');
+  toast('Código copiado: '+code);
+}
 function switchClass(id){
   localStorage.setItem('turmaAtiva',id);
   screen=null;selectedStudent=null;
@@ -338,6 +345,20 @@ function render(){
   $('logoutBtn').classList.toggle('hidden',!m);
   $('subtitle').textContent=m&&klass?klass.name:'Turma Pontos';
   if(!m){$('nav').classList.add('hidden');$('dialog').innerHTML='';return;}
+
+  // Turma recém-criada: mostra o código pronto
+  if(createdClass){
+    $('nav').classList.add('hidden');
+    $('app').innerHTML='<h2>Turma criada! 🎉</h2>'+
+     '<p>A turma <b>'+esc(createdClass.name)+'</b> já está pronta. Este é o código dela — passe para os alunos e para o outro professor entrarem:</p>'+
+     '<div style="text-align:center;padding:24px 12px;border:2px dashed #085c14;border-radius:16px;margin:16px 0">'+
+     '<div style="font-size:14px;color:#555">Código da turma</div>'+
+     '<div style="font-size:42px;font-weight:800;letter-spacing:6px;color:#085c14">'+esc(createdClass.code||'')+'</div></div>'+
+     '<button onclick="copyCode()">Copiar código</button>'+
+     '<button class="ghost" onclick="createdClass=null;render()">Ir para a turma</button>';
+    $('dialog').innerHTML='';
+    return;
+  }
 
   // Ainda sem turma
   if(!klass){
