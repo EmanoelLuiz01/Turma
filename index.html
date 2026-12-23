@@ -8,25 +8,25 @@
 <button class="link hidden" id="logoutBtn" onclick="logout()">Sair</button></div>
 
 <main>
-<section id="auth">
+<section id="loading"><p style="text-align:center;padding:80px 0">Carregando…</p></section>
+
+<section id="auth" class="hidden">
   <div class="seg"><button id="segLogin" class="on" onclick="authTab('login')">Entrar</button>
   <button id="segReg" onclick="authTab('reg')">Criar conta</button></div>
   <div id="loginForm">
-    <label>Usuário</label><input id="loginUser" placeholder="Seu usuário" autocomplete="off">
-    <label>Senha</label><input id="loginPass" type="password" placeholder="Sua senha">
+    <label>E-mail</label><input id="loginEmail" type="email" placeholder="Seu e-mail" autocomplete="email">
+    <label>Senha</label><input id="loginPass" type="password" placeholder="Sua senha" autocomplete="current-password">
     <button onclick="login()">Entrar</button>
-    <h3>Demonstração</h3>
-    <div class="row"><button class="ghost" onclick="demo('professor')">Professor</button>
-    <button class="ghost" onclick="demo('aluno')">Aluno</button></div>
-    <p>Versão de teste. Os dados ficam neste aparelho.</p>
+    <p>Os dados ficam salvos na nuvem: professor e alunos veem os mesmos pontos em qualquer aparelho.</p>
   </div>
   <div id="regForm" class="hidden">
-    <label>Nome completo</label><input id="regName" placeholder="Seu nome">
-    <label>Usuário</label><input id="regUser" placeholder="Crie um usuário" autocomplete="off">
-    <label>Senha</label><input id="regPass" type="password" placeholder="Crie uma senha">
+    <label>Nome completo</label><input id="regName" placeholder="Seu nome" autocomplete="name">
+    <label>E-mail</label><input id="regEmail" type="email" placeholder="Seu e-mail" autocomplete="email">
+    <label>Senha</label><input id="regPass" type="password" placeholder="Crie uma senha" autocomplete="new-password">
     <label>Eu sou</label>
     <select id="regRole"><option value="aluno">Aluno</option><option value="professor">Professor</option></select>
     <button onclick="register()">Criar conta</button>
+    <p>Aluno: depois de criar a conta, peça o código da turma ao professor para entrar nela.</p>
   </div>
 </section>
 
@@ -37,5 +37,6 @@
 <div id="dialog"></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/dados.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
 <script src="js/app.js"></script></body></html>
