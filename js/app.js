@@ -9,6 +9,10 @@ let students = [], actions = [], history = [], teachers = [], myClasses = [], cr
 let tab_ = 'home', screen = null, selectedStudent = null;
 let confirmDelete = null, confirmDeleteStudent = null, confirmRemove = null;
 let lastEntryId = null, lockedUntil = 0, toastTimer = null, busy = false;
+// Administração (super usuário)
+let adminClasses = [], adminStudents = [], adminTeachers = [], adminProfiles = [],
+    adminActions = [], adminHistory = [], adminUsers = [], adminClassId = null,
+    confirmAdmin = null;
 
 const $ = id => document.getElementById(id);
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -27,6 +31,8 @@ function erro(e,padrao){
   if(/Email not confirmed/i.test(m))return toast('Confirme seu e-mail pelo link que enviamos e tente entrar de novo.');
   if(/already registered|already exists/i.test(m))return toast('Esse e-mail já tem conta. Toque em Entrar.');
   if(/Password should be/i.test(m))return toast('A senha precisa ter pelo menos 6 caracteres.');
+  if(/admin_list_users|admin_delete_user|sou_admin/i.test(m))
+    return toast('Falta rodar o schema-v4.sql no Supabase para liberar a administração.');
   if(/join_class_as_teacher|class_teachers/i.test(m))
     return toast('Falta rodar o schema-v3.sql no Supabase para liberar dois professores na turma.');
   if(/join_class|schema cache|Could not find the function/i.test(m))
@@ -71,6 +77,7 @@ async function register(){
 async function logout(){
   await sb.auth.signOut();
   profile=null;klass=null;students=[];actions=[];history=[];teachers=[];myClasses=[];createdClass=null;
+  adminClasses=[];adminStudents=[];adminTeachers=[];adminProfiles=[];adminActions=[];adminHistory=[];adminUsers=[];adminClassId=null;confirmAdmin=null;
   tab_='home';screen=null;selectedStudent=null;
   render();
 }
@@ -106,8 +113,26 @@ async function criarTurmaDoProfessor(nome){
   return turma;
 }
 
+async function loadAdminData(){
+  let [cl,st,ct,pr,ac,hi,us]=await Promise.all([
+    sb.from('classes').select('*').order('created_at'),
+    sb.from('students').select('*').order('created_at'),
+    sb.from('class_teachers').select('*'),
+    sb.from('profiles').select('*').order('created_at'),
+    sb.from('point_types').select('*').order('created_at'),
+    sb.from('history').select('*'),
+    sb.rpc('admin_list_users')
+  ]);
+  for(let r of [cl,st,ct,pr,ac,hi,us])if(r.error)throw r.error;
+  adminClasses=cl.data||[];adminStudents=st.data||[];adminTeachers=ct.data||[];
+  adminProfiles=pr.data||[];adminActions=ac.data||[];adminHistory=hi.data||[];
+  adminUsers=us.data||[];
+  if(adminClassId&&!adminClasses.some(c=>c.id===adminClassId))adminClassId=null;
+}
+
 async function loadData(){
   klass=null;students=[];actions=[];history=[];teachers=[];
+  if(profile.role==='admin'){await loadAdminData();return;}
   if(profile.role==='professor'){
     let own=await sb.from('classes').select('*')
       .eq('owner_id',profile.id).order('created_at');
@@ -211,7 +236,7 @@ function switchClass(id){
 
 // ---------- Navegação ----------
 function go(t){tab_=t;screen=null;selectedStudent=null;
-  confirmDelete=null;confirmDeleteStudent=null;confirmRemove=null;
+  confirmDelete=null;confirmDeleteStudent=null;confirmRemove=null;confirmAdmin=null;
   render();window.scrollTo(0,0);refresh();}
 function openScreen(s){screen=s;render()}
 function back(){screen=null;render()}
@@ -221,6 +246,42 @@ function closeDialog(){selectedStudent=null;confirmDelete=null;
 function askDeleteStudent(id){confirmDeleteStudent=id;render()}
 function askDelete(id){confirmDelete=id;render()}
 function cancelRemove(){confirmRemove=null;render()}
+
+// ---------- Administração (super usuário) ----------
+function adminGo(t){tab_=t;adminClassId=null;confirmAdmin=null;render();window.scrollTo(0,0);refresh();}
+function adminOpenClass(id){adminClassId=id;confirmAdmin=null;render();window.scrollTo(0,0);}
+function adminBack(){adminClassId=null;confirmAdmin=null;render();}
+function askAdminDelete(type,id){
+  let src=type==='class'?adminClasses:type==='student'?adminStudents:adminUsers;
+  let found=src.find(x=>x.id===id);
+  confirmAdmin={type,id,name:found?found.name:''};
+  render();
+}
+function cancelAdminDelete(){confirmAdmin=null;render();}
+function adminTotal(studentId){
+  return adminHistory.filter(h=>h.student_id===studentId).reduce((a,h)=>a+h.points,0);
+}
+function adminProfileName(id){
+  let p=adminProfiles.find(x=>x.id===id);
+  return p?p.name:'(sem perfil)';
+}
+function adminRoleLabel(role){
+  return role==='admin'?'Administrador':role==='professor'?'Professor':
+         role==='aluno'?'Aluno':'Sem perfil';
+}
+function adminDelete(){
+  if(!confirmAdmin)return;
+  let {type,id,name}=confirmAdmin;
+  confirmAdmin=null;
+  run(async()=>{
+    let error;
+    if(type==='class')({error}=await sb.from('classes').delete().eq('id',id));
+    else if(type==='student')({error}=await sb.from('students').delete().eq('id',id));
+    else({error}=await sb.rpc('admin_delete_user',{p_user_id:id}));
+    if(error)throw error;
+    if(type==='class')adminClassId=null;
+  },(type==='class'?'Turma excluída: ':type==='student'?'Aluno excluído: ':'Usuário excluído: ')+name);
+}
 
 // ---------- Ações do professor ----------
 async function run(fn,okMsg,undo){
@@ -337,6 +398,82 @@ function rankHTML(){
 function backBtn(title){return '<button class="back" onclick="back()">‹ Voltar</button>'+
  '<h2 style="font-size:20px;margin-top:8px">'+title+'</h2>'}
 
+// ---------- Tela de Administração (super usuário) ----------
+function renderAdmin(){
+  let m=profile;
+  if(tab_!=='adminturmas'&&tab_!=='adminusers')tab_='adminturmas';
+  $('subtitle').textContent='Administração';
+  $('nav').classList.remove('hidden');
+  $('nav').innerHTML=[['adminturmas','◎','Turmas'],['adminusers','○','Usuários']]
+    .map(t=>'<button class="'+(tab_===t[0]?'on':'')+'" onclick="adminGo(\''+t[0]+'\')"><i>'+t[1]+'</i>'+t[2]+'</button>').join('');
+
+  let html='';
+  if(tab_==='adminturmas'&&!adminClassId){
+    html+='<h2>Administração — Turmas</h2>'+
+     '<p>Olá, '+esc(m.name.split(' ')[0])+'! Aqui você vê todas as turmas criadas. Toque numa turma para ver as informações dela.</p>'+
+     (adminClasses.length?adminClasses.map(c=>{
+       let alunos=adminStudents.filter(x=>x.class_id===c.id).length;
+       let profs=1+adminTeachers.filter(x=>x.class_id===c.id).length;
+       return item(esc(c.name),'›','Código '+esc(c.code||'—')+' • '+alunos+
+         (alunos===1?' aluno':' alunos')+' • '+profs+(profs===1?' professor':' professores'),
+         "adminOpenClass('"+c.id+"')");
+     }).join(''):'<p>Nenhuma turma criada ainda.</p>');
+  }
+  if(tab_==='adminturmas'&&adminClassId){
+    let c=adminClasses.find(x=>x.id===adminClassId);
+    if(c){
+      let alunos=adminStudents.filter(x=>x.class_id===c.id)
+        .sort((a,b)=>adminTotal(b.id)-adminTotal(a.id));
+      let tipos=adminActions.filter(x=>x.class_id===c.id);
+      html+='<button class="back" onclick="adminBack()">‹ Voltar</button>'+
+       '<h2 style="font-size:20px;margin-top:8px">'+esc(c.name)+'</h2>'+
+       item('Código da turma','<b>'+esc(c.code||'—')+'</b>','')+
+       item('Criada em','',fmtDate(c.created_at))+
+       '<h2>Professores</h2>'+
+       item(esc(adminProfileName(c.owner_id)),'','Professor responsável')+
+       adminTeachers.filter(x=>x.class_id===c.id)
+         .map(x=>item(esc(adminProfileName(x.user_id)),'','Professor')).join('')+
+       '<h2>Alunos ('+alunos.length+')</h2>'+
+       (alunos.length?alunos.map(a=>
+         '<div class="item"><span>'+esc(a.name)+'<small>'+adminTotal(a.id)+' pontos</small></span>'+
+         '<button class="circle del" aria-label="Excluir aluno" onclick="askAdminDelete(\'student\',\''+a.id+'\')">×</button></div>').join('')
+        :'<p>Nenhum aluno ainda.</p>')+
+       '<h2>Tipos de ponto</h2>'+
+       (tipos.length?tipos.map(t=>item(esc(t.name),'+'+t.points,'')).join('')
+        :'<p>Nenhum tipo de ponto ainda.</p>')+
+       '<button class="danger" onclick="askAdminDelete(\'class\',\''+c.id+'\')">Excluir turma</button>';
+    }
+  }
+  if(tab_==='adminusers'){
+    html+='<h2>Administração — Usuários</h2>'+
+     '<p>Todos os usuários cadastrados no app ('+adminUsers.length+').</p>'+
+     (adminUsers.length?adminUsers.map(u=>
+       '<div class="item"><span>'+esc(u.name)+'<small>'+esc(u.email||'')+' • '+
+       adminRoleLabel(u.role)+(u.id===m.id?' • você':'')+'</small></span>'+
+       (u.id===m.id?'':'<button class="circle del" aria-label="Excluir usuário" onclick="askAdminDelete(\'user\',\''+u.id+'\')">×</button>')+
+       '</div>').join('')
+      :'<p>Nenhum usuário ainda.</p>');
+  }
+  html+='<button class="ghost" onclick="logout()">Sair</button>'+
+   '<p>Turma Pontos — administração. Cuidado: excluir aqui apaga de verdade, sem desfazer.</p>';
+  $('app').innerHTML=html;
+
+  if(confirmAdmin){
+    let t=confirmAdmin.type,n=esc(confirmAdmin.name);
+    let titulo=t==='class'?'Excluir turma?':t==='student'?'Excluir aluno?':'Excluir usuário?';
+    let texto=t==='class'
+      ?'A turma "'+n+'" vai ser apagada com todos os alunos, pontos e tipos de ponto dela. Isso não dá pra desfazer.'
+      :t==='student'
+      ?n+' vai sair da turma e perder os pontos acumulados. Isso não dá pra desfazer.'
+      :'A conta de '+n+' vai ser apagada de vez — junto com as turmas onde ele(a) é professor responsável e os pontos dele(a) como aluno. Isso não dá pra desfazer.';
+    $('dialog').innerHTML='<div class="overlay"><div class="sheet">'+
+     '<div class="sheet-head"><b>'+titulo+'</b></div>'+
+     '<p>'+texto+'</p>'+
+     '<button class="danger" onclick="adminDelete()">Excluir</button>'+
+     '<button class="ghost" onclick="cancelAdminDelete()">Cancelar</button></div></div>';
+  }else{$('dialog').innerHTML='';}
+}
+
 function render(){
   let m=profile;
   $('loading').classList.add('hidden');
@@ -345,6 +482,7 @@ function render(){
   $('logoutBtn').classList.toggle('hidden',!m);
   $('subtitle').textContent=m&&klass?klass.name:'Turma Pontos';
   if(!m){$('nav').classList.add('hidden');$('dialog').innerHTML='';return;}
+  if(m.role==='admin'){renderAdmin();return;}
 
   // Turma recém-criada: mostra o código pronto
   if(createdClass){
