@@ -5,7 +5,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 let profile = null;      // {id, name, role}
 let klass = null;        // {id, name, code, owner_id}
-let students = [], actions = [], history = [], teachers = [];
+let students = [], actions = [], history = [], teachers = [], myClasses = [];
 let tab_ = 'home', screen = null, selectedStudent = null;
 let confirmDelete = null, confirmDeleteStudent = null, confirmRemove = null;
 let lastEntryId = null, lockedUntil = 0, toastTimer = null, busy = false;
@@ -103,29 +103,27 @@ async function criarTurmaDoProfessor(nome){
   let t=await sb.from('point_types')
     .insert(TIPOS_PADRAO.map(x=>({...x,class_id:turma.id})));
   if(t.error)throw t.error;
-  if(rw.error)throw rw.error;
   return turma;
 }
 
 async function loadData(){
   klass=null;students=[];actions=[];history=[];teachers=[];
   if(profile.role==='professor'){
-    let {data,error}=await sb.from('classes').select('*')
-      .eq('owner_id',profile.id).order('created_at').limit(1);
-    if(error)throw error;
-    if(data&&data[0])klass=data[0];
-    else{
-      // Turma onde ele entrou como professor pelo código
-      let ct=await sb.from('class_teachers').select('class_id')
-        .eq('user_id',profile.id).order('created_at').limit(1);
-      if(ct.error)throw ct.error;
-      if(ct.data&&ct.data[0]){
-        let c=await sb.from('classes').select('*')
-          .eq('id',ct.data[0].class_id).maybeSingle();
-        if(c.error)throw c.error;
-        klass=c.data;
-      }
+    let own=await sb.from('classes').select('*')
+      .eq('owner_id',profile.id).order('created_at');
+    if(own.error)throw own.error;
+    myClasses=own.data||[];
+    let ct=await sb.from('class_teachers').select('class_id')
+      .eq('user_id',profile.id).order('created_at');
+    if(ct.error)throw ct.error;
+    for(let row of (ct.data||[])){
+      if(myClasses.some(c=>c.id===row.class_id))continue;
+      let c=await sb.from('classes').select('*').eq('id',row.class_id).maybeSingle();
+      if(c.error)throw c.error;
+      if(c.data)myClasses.push(c.data);
     }
+    let activeId=localStorage.getItem('turmaAtiva');
+    klass=myClasses.find(c=>c.id===activeId)||myClasses[0]||null;
     // Sem turma: render() mostra a tela de criar/entrar com código
   }else{
     let {data,error}=await sb.from('students').select('*')
@@ -189,10 +187,19 @@ async function createClass(){
 async function joinClassAsTeacher(){
   let code=$('joinTeacherCode').value.trim().toUpperCase();
   if(!code)return toast('Digite o código da turma.');
-  let {error}=await sb.rpc('join_class_as_teacher',{p_code:code});
+  let {data,error}=await sb.rpc('join_class_as_teacher',{p_code:code});
   if(error)return erro(error);
+  if(data)localStorage.setItem('turmaAtiva',data);
+  screen=null;
   await refresh();
   toast('Você entrou como professor da turma '+(klass?klass.name:'')+'!');
+}
+
+function goJoinClass(){tab_='more';screen='joinclass';render();window.scrollTo(0,0)}
+function switchClass(id){
+  localStorage.setItem('turmaAtiva',id);
+  screen=null;selectedStudent=null;
+  refresh();
 }
 
 // ---------- Navegação ----------
@@ -396,7 +403,8 @@ function render(){
         '<div class="item student-row'+(selectedStudent===s.id?' selected':'')+'" onclick="openDialog(\''+s.id+'\')"><span style="flex:1">'+esc(s.name)+'</span>'+
         '<button class="circle" aria-label="Adicionar ponto">+</button></div>').join('')
         :'<p>Nenhum aluno ainda.</p>')+
-       '<p>O aluno entra criando a conta dele e usando o código da turma: <b>'+esc(klass.code||'')+'</b></p></div>';
+       '<p>O aluno entra criando a conta dele e usando o código da turma: <b>'+esc(klass.code||'')+'</b></p>'+
+       '<button class="ghost" onclick="goJoinClass()">Entrar em uma turma</button></div>';
       if(selectedStudent){
         let s=students.find(x=>x.id===selectedStudent);
         if(s)html+='<aside class="side-panel">'+
@@ -424,7 +432,11 @@ function render(){
       if(m.role==='professor'){
         html+=item('Código da turma','<b>'+esc(klass.code||'—')+'</b>',
                    'Compartilhe com os alunos para eles entrarem')+
-         item('Nome da turma','›',esc(klass.name),'openScreen(\'classname\')');
+         item('Nome da turma','›',esc(klass.name),'openScreen(\'classname\')')+
+         item('Entrar em uma turma','›','Usar o código de outra turma','openScreen(\'joinclass\')');
+        if(myClasses.length>1)html+='<h2>Minhas turmas</h2>'+
+         myClasses.map(c=>item(esc(c.name),c.id===klass.id?'<b>Atual</b>':'›',
+           'Código '+esc(c.code||''),c.id===klass.id?'':"switchClass('"+c.id+"')")).join('');
       }else{
         let eu=students.find(s=>s.user_id===m.id);
         if(eu)html+=item('Meus pontos','<b>'+total(eu.id)+'</b>','');
@@ -433,6 +445,12 @@ function render(){
        teachers.map(t=>item(esc(t.name),'',t.papel==='dono'?'Professor responsável':'Professor')).join('');
       html+='<button class="ghost" onclick="logout()">Sair</button>'+
        '<p>Turma Pontos — dados salvos na nuvem (Supabase).</p>';
+    }
+    if(screen==='joinclass'&&m.role==='professor'){
+      html+=backBtn('Entrar em uma turma')+
+       '<p>Digite o código da turma para entrar como professor dela também.</p>'+
+       '<label>Código da turma</label><input id="joinTeacherCode" placeholder="Ex.: ABC123" style="text-transform:uppercase">'+
+       '<button onclick="joinClassAsTeacher()">Entrar na turma</button>';
     }
     if(screen==='classname'&&m.role==='professor'){
       html+=backBtn('Nome da turma')+
