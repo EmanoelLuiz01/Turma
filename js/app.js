@@ -5,7 +5,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 let profile = null;      // {id, name, role}
 let klass = null;        // {id, name, code, owner_id}
-let students = [], actions = [], rewards = [], history = [], teachers = [];
+let students = [], actions = [], history = [], teachers = [];
 let tab_ = 'home', screen = null, selectedStudent = null;
 let confirmDelete = null, confirmDeleteStudent = null, confirmRemove = null;
 let lastEntryId = null, lockedUntil = 0, toastTimer = null, busy = false;
@@ -70,7 +70,7 @@ async function register(){
 }
 async function logout(){
   await sb.auth.signOut();
-  profile=null;klass=null;students=[];actions=[];rewards=[];history=[];teachers=[];
+  profile=null;klass=null;students=[];actions=[];history=[];teachers=[];
   tab_='home';screen=null;selectedStudent=null;
   render();
 }
@@ -93,11 +93,8 @@ const TIPOS_PADRAO=[
   {name:'Chegou no horário',points:5},{name:'Trouxe a Bíblia',points:5},
   {name:'Versículo decorado',points:15},{name:'Participou da aula',points:10},
   {name:'Trouxe um visitante',points:20}];
-const RECOMPENSAS_PADRAO=[
-  {name:'Escolher um louvor',cost:100},{name:'Brinde surpresa',cost:200},
-  {name:'Lanche especial',cost:300}];
 
-// Professor cria a turma dentro da conta, já com tipos e recompensas padrão
+// Professor cria a turma dentro da conta, já com tipos de ponto padrão
 async function criarTurmaDoProfessor(nome){
   let r=await sb.from('classes')
     .insert({name:nome||'EBD — Jovens',owner_id:profile.id}).select().single();
@@ -106,14 +103,12 @@ async function criarTurmaDoProfessor(nome){
   let t=await sb.from('point_types')
     .insert(TIPOS_PADRAO.map(x=>({...x,class_id:turma.id})));
   if(t.error)throw t.error;
-  let rw=await sb.from('rewards')
-    .insert(RECOMPENSAS_PADRAO.map(x=>({...x,class_id:turma.id})));
   if(rw.error)throw rw.error;
   return turma;
 }
 
 async function loadData(){
-  klass=null;students=[];actions=[];rewards=[];history=[];teachers=[];
+  klass=null;students=[];actions=[];history=[];teachers=[];
   if(profile.role==='professor'){
     let {data,error}=await sb.from('classes').select('*')
       .eq('owner_id',profile.id).order('created_at').limit(1);
@@ -143,15 +138,14 @@ async function loadData(){
     }
   }
   if(!klass)return;
-  let [st,ac,rw,hi]=await Promise.all([
+  let [st,ac,hi]=await Promise.all([
     sb.from('students').select('*').eq('class_id',klass.id).order('created_at'),
     sb.from('point_types').select('*').eq('class_id',klass.id).order('created_at'),
-    sb.from('rewards').select('*').eq('class_id',klass.id).order('created_at'),
     sb.from('history').select('*').eq('class_id',klass.id)
       .order('created_at',{ascending:false})
   ]);
-  for(let r of [st,ac,rw,hi])if(r.error)throw r.error;
-  students=st.data||[];actions=ac.data||[];rewards=rw.data||[];history=hi.data||[];
+  for(let r of [st,ac,hi])if(r.error)throw r.error;
+  students=st.data||[];actions=ac.data||[];history=hi.data||[];
   let tl=await sb.rpc('class_teachers_list',{p_class_id:klass.id});
   if(!tl.error)teachers=tl.data||[];
 }
@@ -291,14 +285,6 @@ function deleteAction(){
     if(error)throw error;
   },'Tipo de ponto excluído: '+(a?a.name:''));
 }
-function addReward(){
-  let n=$('rwN').value.trim(),c=parseInt($('rwC').value);
-  if(!n||isNaN(c)||c<=0)return toast('Digite a recompensa e um custo maior que zero.');
-  run(async()=>{
-    let {error}=await sb.from('rewards').insert({class_id:klass.id,name:n,cost:c});
-    if(error)throw error;
-  },'Recompensa adicionada.');
-}
 function saveClass(){
   let n=$('clN').value.trim()||klass.name;
   run(async()=>{
@@ -355,7 +341,7 @@ function render(){
        '<h2>Criar turma nova</h2>'+
        '<label>Nome da turma</label><input id="newClassName" value="EBD — Jovens">'+
        '<button onclick="createClass()">Criar turma</button>'+
-       '<p>A turma já nasce com os tipos de ponto e recompensas padrão, e com um código para alunos e outros professores entrarem.</p>'+
+       '<p>A turma já nasce com os tipos de ponto padrão, e com um código para alunos e outros professores entrarem.</p>'+
        '<h2>Entrar numa turma existente</h2>'+
        '<label>Código da turma</label><input id="joinTeacherCode" placeholder="Ex.: ABC234" autocomplete="off" style="text-transform:uppercase">'+
        '<button class="ghost" onclick="joinClassAsTeacher()">Entrar como professor</button>'+
@@ -383,8 +369,8 @@ function render(){
   if(tab_==='home'){
     let menu=m.role==='professor'
      ?[['class','◎','Turma','Dar pontos aos alunos'],['points','＋','Pontos','Criar tipos de ponto'],
-       ['ranking','☰','Ranking','Ver a classificação'],['more','○','Conta','Recompensas e turma']]
-     :[['ranking','☰','Ranking','Ver a classificação'],['more','○','Conta','Recompensas e sua conta']];
+       ['ranking','☰','Ranking','Ver a classificação'],['more','○','Conta','Código e professores']]
+     :[['ranking','☰','Ranking','Ver a classificação'],['more','○','Conta','Sua conta e turma']];
     html+='<div class="home-head"><h2>Ranking</h2>'+
      '<button class="link" onclick="go(\'ranking\')">Ver tudo ›</button></div>'+
      '<div class="home-podium">'+(podiumHTML()||'<p>Nenhum aluno ainda.</p>')+'</div>'+
@@ -438,26 +424,15 @@ function render(){
       if(m.role==='professor'){
         html+=item('Código da turma','<b>'+esc(klass.code||'—')+'</b>',
                    'Compartilhe com os alunos para eles entrarem')+
-         item('Recompensas',rewards.length+' ›','','openScreen(\'rewards\')')+
          item('Nome da turma','›',esc(klass.name),'openScreen(\'classname\')');
       }else{
         let eu=students.find(s=>s.user_id===m.id);
         if(eu)html+=item('Meus pontos','<b>'+total(eu.id)+'</b>','');
-        html+='<h2>Recompensas do semestre</h2>'+
-         (rewards.length?rewards.map(r=>item(esc(r.name),r.cost+' pts')).join('')
-          :'<p>Nenhuma recompensa ainda.</p>');
       }
       if(teachers.length)html+='<h2>Professores da turma</h2>'+
        teachers.map(t=>item(esc(t.name),'',t.papel==='dono'?'Professor responsável':'Professor')).join('');
       html+='<button class="ghost" onclick="logout()">Sair</button>'+
        '<p>Turma Pontos — dados salvos na nuvem (Supabase).</p>';
-    }
-    if(screen==='rewards'&&m.role==='professor'){
-      html+=backBtn('Recompensas')+
-       '<label>Nova recompensa</label><input id="rwN" placeholder="Ex.: Brinde surpresa">'+
-       '<label>Custo em pontos</label><input id="rwC" type="number" placeholder="0">'+
-       '<button onclick="addReward()">Adicionar</button>'+
-       rewards.map(r=>item(esc(r.name),r.cost+' pts')).join('');
     }
     if(screen==='classname'&&m.role==='professor'){
       html+=backBtn('Nome da turma')+
