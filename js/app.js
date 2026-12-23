@@ -5,7 +5,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 let profile = null;      // {id, name, role}
 let klass = null;        // {id, name, code, owner_id}
-let students = [], actions = [], history = [], teachers = [], myClasses = [];
+let students = [], actions = [], history = [], teachers = [], myClasses = [], createdClass = null;
 let tab_ = 'home', screen = null, selectedStudent = null;
 let confirmDelete = null, confirmDeleteStudent = null, confirmRemove = null;
 let lastEntryId = null, lockedUntil = 0, toastTimer = null, busy = false;
@@ -70,7 +70,7 @@ async function register(){
 }
 async function logout(){
   await sb.auth.signOut();
-  profile=null;klass=null;students=[];actions=[];history=[];teachers=[];
+  profile=null;klass=null;students=[];actions=[];history=[];teachers=[];myClasses=[];createdClass=null;
   tab_='home';screen=null;selectedStudent=null;
   render();
 }
