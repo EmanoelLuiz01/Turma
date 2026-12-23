@@ -5,7 +5,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 let profile = null;      // {id, name, role}
 let klass = null;        // {id, name, code, owner_id}
-let students = [], actions = [], rewards = [], history = [];
+let students = [], actions = [], rewards = [], history = [], teachers = [];
 let tab_ = 'home', screen = null, selectedStudent = null;
 let confirmDelete = null, confirmDeleteStudent = null, confirmRemove = null;
 let lastEntryId = null, lockedUntil = 0, toastTimer = null, busy = false;
@@ -27,6 +27,8 @@ function erro(e,padrao){
   if(/Email not confirmed/i.test(m))return toast('Confirme seu e-mail pelo link que enviamos e tente entrar de novo.');
   if(/already registered|already exists/i.test(m))return toast('Esse e-mail já tem conta. Toque em Entrar.');
   if(/Password should be/i.test(m))return toast('A senha precisa ter pelo menos 6 caracteres.');
+  if(/join_class_as_teacher|class_teachers/i.test(m))
+    return toast('Falta rodar o schema-v3.sql no Supabase para liberar dois professores na turma.');
   if(/join_class|schema cache|Could not find the function/i.test(m))
     return toast('Falta rodar o schema-v2.sql no Supabase para liberar a entrada por código.');
   if(/code|column/i.test(m)&&/classes/i.test(m))
@@ -68,7 +70,7 @@ async function register(){
 }
 async function logout(){
   await sb.auth.signOut();
-  profile=null;klass=null;students=[];actions=[];rewards=[];history=[];
+  profile=null;klass=null;students=[];actions=[];rewards=[];history=[];teachers=[];
   tab_='home';screen=null;selectedStudent=null;
   render();
 }
@@ -95,10 +97,10 @@ const RECOMPENSAS_PADRAO=[
   {name:'Escolher um louvor',cost:100},{name:'Brinde surpresa',cost:200},
   {name:'Lanche especial',cost:300}];
 
-// Professor sem turma: cria a turma dele já com tipos e recompensas padrão
-async function criarTurmaDoProfessor(){
+// Professor cria a turma dentro da conta, já com tipos e recompensas padrão
+async function criarTurmaDoProfessor(nome){
   let r=await sb.from('classes')
-    .insert({name:'EBD — Jovens',owner_id:profile.id}).select().single();
+    .insert({name:nome||'EBD — Jovens',owner_id:profile.id}).select().single();
   if(r.error)throw r.error;
   let turma=r.data;
   let t=await sb.from('point_types')
@@ -111,12 +113,25 @@ async function criarTurmaDoProfessor(){
 }
 
 async function loadData(){
-  klass=null;students=[];actions=[];rewards=[];history=[];
+  klass=null;students=[];actions=[];rewards=[];history=[];teachers=[];
   if(profile.role==='professor'){
     let {data,error}=await sb.from('classes').select('*')
       .eq('owner_id',profile.id).order('created_at').limit(1);
     if(error)throw error;
-    klass=data&&data[0]?data[0]:await criarTurmaDoProfessor();
+    if(data&&data[0])klass=data[0];
+    else{
+      // Turma onde ele entrou como professor pelo código
+      let ct=await sb.from('class_teachers').select('class_id')
+        .eq('user_id',profile.id).order('created_at').limit(1);
+      if(ct.error)throw ct.error;
+      if(ct.data&&ct.data[0]){
+        let c=await sb.from('classes').select('*')
+          .eq('id',ct.data[0].class_id).maybeSingle();
+        if(c.error)throw c.error;
+        klass=c.data;
+      }
+    }
+    // Sem turma: render() mostra a tela de criar/entrar com código
   }else{
     let {data,error}=await sb.from('students').select('*')
       .eq('user_id',profile.id).order('created_at').limit(1);
@@ -137,6 +152,8 @@ async function loadData(){
   ]);
   for(let r of [st,ac,rw,hi])if(r.error)throw r.error;
   students=st.data||[];actions=ac.data||[];rewards=rw.data||[];history=hi.data||[];
+  let tl=await sb.rpc('class_teachers_list',{p_class_id:klass.id});
+  if(!tl.error)teachers=tl.data||[];
 }
 
 async function boot(){
@@ -163,6 +180,25 @@ async function joinClass(){
   if(error)return erro(error);
   await refresh();
   toast('Você entrou na turma '+(klass?klass.name:'')+'!');
+}
+
+// Professor sem turma: cria a turma dele
+async function createClass(){
+  let nome=$('newClassName').value.trim()||'EBD — Jovens';
+  try{
+    await criarTurmaDoProfessor(nome);
+    await refresh();
+    toast('Turma "'+nome+'" criada!');
+  }catch(e){erro(e,'Não consegui criar a turma.');}
+}
+// Professor entra numa turma existente pelo código (vira professor dela)
+async function joinClassAsTeacher(){
+  let code=$('joinTeacherCode').value.trim().toUpperCase();
+  if(!code)return toast('Digite o código da turma.');
+  let {error}=await sb.rpc('join_class_as_teacher',{p_code:code});
+  if(error)return erro(error);
+  await refresh();
+  toast('Você entrou como professor da turma '+(klass?klass.name:'')+'!');
 }
 
 // ---------- Navegação ----------
@@ -310,9 +346,23 @@ function render(){
   $('subtitle').textContent=m&&klass?klass.name:'Turma Pontos';
   if(!m){$('nav').classList.add('hidden');$('dialog').innerHTML='';return;}
 
-  // Aluno ainda sem turma: pede o código
+  // Ainda sem turma
   if(!klass){
     $('nav').classList.add('hidden');
+    if(m.role==='professor'){
+      $('app').innerHTML='<h2>Você ainda não tem turma</h2>'+
+       '<p>Olá, '+esc(m.name.split(' ')[0])+'! Crie a sua turma ou entre numa turma que já existe usando o código dela.</p>'+
+       '<h2>Criar turma nova</h2>'+
+       '<label>Nome da turma</label><input id="newClassName" value="EBD — Jovens">'+
+       '<button onclick="createClass()">Criar turma</button>'+
+       '<p>A turma já nasce com os tipos de ponto e recompensas padrão, e com um código para alunos e outros professores entrarem.</p>'+
+       '<h2>Entrar numa turma existente</h2>'+
+       '<label>Código da turma</label><input id="joinTeacherCode" placeholder="Ex.: ABC234" autocomplete="off" style="text-transform:uppercase">'+
+       '<button class="ghost" onclick="joinClassAsTeacher()">Entrar como professor</button>'+
+       '<button class="ghost" onclick="logout()">Sair</button>';
+      $('dialog').innerHTML='';
+      return;
+    }
     $('app').innerHTML='<h2>Entrar na turma</h2>'+
      '<p>Olá, '+esc(m.name.split(' ')[0])+'! Peça o <b>código da turma</b> ao seu professor e digite aqui para ver seus pontos e o ranking.</p>'+
      '<label>Código da turma</label><input id="joinCode" placeholder="Ex.: ABC234" autocomplete="off" style="text-transform:uppercase">'+
@@ -397,6 +447,8 @@ function render(){
          (rewards.length?rewards.map(r=>item(esc(r.name),r.cost+' pts')).join('')
           :'<p>Nenhuma recompensa ainda.</p>');
       }
+      if(teachers.length)html+='<h2>Professores da turma</h2>'+
+       teachers.map(t=>item(esc(t.name),'',t.papel==='dono'?'Professor responsável':'Professor')).join('');
       html+='<button class="ghost" onclick="logout()">Sair</button>'+
        '<p>Turma Pontos — dados salvos na nuvem (Supabase).</p>';
     }
