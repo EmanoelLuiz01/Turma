@@ -634,12 +634,14 @@ function render(){
   if(tab_==='more'){
     if(!screen){
       html+='<h2>Conta</h2>'+
+       '<label style="display:block;cursor:pointer" title="Toque para trocar a foto">'+
        (m.avatar_url?'<img class="conta-foto" src="'+esc(m.avatar_url)+'" alt="">'
                     :'<div class="conta-foto iniciais">'+initials(m.name)+'</div>')+
+       '<input type="file" accept="image/*" style="display:none" onchange="trocarFoto(this)"></label>'+
+       '<p style="text-align:center;color:#6b7280;font-size:13px;margin:-6px 0 12px">Toque na foto para trocar'+
+       (m.avatar_url?' • <a href="#" onclick="removerFoto();return false" style="color:#dc2626">Remover</a>':'')+'</p>'+
        item(esc(m.name),'',
-        (m.role==='professor'?'Professor':'Aluno')+' • '+esc(klass.name))+
-       '<label class="botao-foto">Trocar foto<input type="file" accept="image/*" style="display:none" onchange="trocarFoto(this)"></label>'+
-       (m.avatar_url?'<button class="ghost" onclick="removerFoto()">Remover foto</button>':'');
+        (m.role==='professor'?'Professor':'Aluno')+' • '+esc(klass.name));
       if(m.role==='professor'){
         html+=item('Código da turma','<b>'+esc(klass.code||'—')+'</b>',
                    'Compartilhe com os alunos para eles entrarem')+
