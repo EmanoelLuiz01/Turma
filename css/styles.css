@@ -97,3 +97,9 @@ button.link{background:none;color:#6b7280;width:auto;padding:6px;margin:0;font-s
 .brand-sub{color:#085c14!important;font-weight:700;letter-spacing:.4px}
 .menu-card i{color:#085c14}
 .home-head .link{color:#085c14;font-weight:600}
+
+/* Foto de perfil */
+img.avatar,img.rank-avatar{object-fit:cover}
+.conta-foto{width:104px;height:104px;border-radius:50%;object-fit:cover;display:block;margin:6px auto 14px;background:#f3f4f6}
+.conta-foto.iniciais{display:flex;align-items:center;justify-content:center;font-weight:800;font-size:34px;color:#085c14}
+.botao-foto{display:block;text-align:center;background:#085c14;color:#fff;font-weight:700;border-radius:999px;padding:14px;margin:14px 0 10px;cursor:pointer}
