@@ -6,6 +6,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 let profile = null;      // {id, name, role}
 let klass = null;        // {id, name, code, owner_id}
 let students = [], actions = [], history = [], teachers = [], myClasses = [], createdClass = null;
+let avatars = {};   // user_id -> endereço da foto de perfil
 let tab_ = 'home', screen = null, selectedStudent = null;
 let confirmDelete = null, confirmDeleteStudent = null, confirmRemove = null;
 let lastEntryId = null, lockedUntil = 0, toastTimer = null, busy = false;
@@ -172,6 +173,11 @@ async function loadData(){
   ]);
   for(let r of [st,ac,hi])if(r.error)throw r.error;
   students=st.data||[];actions=ac.data||[];history=hi.data||[];
+  let ids=[...new Set(students.map(x=>x.user_id).filter(Boolean))];
+  if(ids.length){
+    let pf=await sb.from('profiles').select('id,avatar_url').in('id',ids);
+    if(!pf.error){avatars={};(pf.data||[]).forEach(x=>{if(x.avatar_url)avatars[x.id]=x.avatar_url;});}
+  }
   let tl=await sb.rpc('class_teachers_list',{p_class_id:klass.id});
   if(!tl.error)teachers=tl.data||[];
 }
@@ -375,13 +381,51 @@ function saveClass(){
 function item(l,r,sub,click){return '<div class="item" '+(click?'onclick="'+click+'" style="cursor:pointer"':'')+
  '><span>'+l+(sub?'<small>'+sub+'</small>':'')+'</span><span class="pts">'+r+'</span></div>'}
 function initials(name){return name.trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase()}
+// Foto do aluno (ou iniciais, se ele não colocou foto)
+function avatarHTML(s,cls){
+  let url=s&&s.user_id?avatars[s.user_id]:null;
+  if(url)return '<img class="'+cls+' foto" src="'+esc(url)+'" alt="">';
+  return '<div class="'+cls+'">'+initials(s?s.name:'?')+'</div>';
+}
+// Encolhe e comprime a foto no aparelho antes de enviar (256x256, JPEG):
+// a foto original nunca sai do celular e o banco guarda só o arquivo leve.
+async function trocarFoto(input){
+  let f=input.files&&input.files[0];
+  if(!f)return;
+  try{
+    let img=await createImageBitmap(f);
+    let lado=Math.min(img.width,img.height);
+    let c=document.createElement('canvas');c.width=c.height=256;
+    c.getContext('2d').drawImage(img,(img.width-lado)/2,(img.height-lado)/2,lado,lado,0,0,256,256);
+    let blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));
+    if(!blob)throw new Error('Não consegui preparar a foto.');
+    let caminho=profile.id+'/avatar.jpg';
+    let up=await sb.storage.from('avatars').upload(caminho,blob,{upsert:true,contentType:'image/jpeg'});
+    if(up.error)throw up.error;
+    let url=sb.storage.from('avatars').getPublicUrl(caminho).data.publicUrl+'?v='+Date.now();
+    let {error}=await sb.from('profiles').update({avatar_url:url}).eq('id',profile.id);
+    if(error)throw error;
+    profile.avatar_url=url;avatars[profile.id]=url;
+    render();toast('Foto atualizada!');
+  }catch(e){erro(e,'Não consegui enviar a foto. Tente outra imagem.');}
+  input.value='';
+}
+async function removerFoto(){
+  try{
+    await sb.storage.from('avatars').remove([profile.id+'/avatar.jpg']);
+    let {error}=await sb.from('profiles').update({avatar_url:null}).eq('id',profile.id);
+    if(error)throw error;
+    profile.avatar_url=null;delete avatars[profile.id];
+    render();toast('Foto removida.');
+  }catch(e){erro(e,'Não consegui remover a foto.');}
+}
 function podiumHTML(){
   let r=[...students].sort((a,b)=>total(b.id)-total(a.id));
   if(r.length<3)return '';
   let order=[{s:r[1],pos:2,cls:'second'},{s:r[0],pos:1,cls:'first'},{s:r[2],pos:3,cls:'third'}];
   return '<div class="podium">'+order.map(o=>
    '<div>'+(o.pos===1?'<div class="crown">👑</div>':'')+
-   '<div class="avatar'+(o.pos===1?' first':'')+'">'+initials(o.s.name)+'</div>'+
+   avatarHTML(o.s,'avatar'+(o.pos===1?' first':''))+
    '<div class="podium-name">'+esc(o.s.name)+'</div>'+
    '<div class="podium-points">'+total(o.s.id)+' pontos</div>'+
    '<div class="podium-block '+o.cls+'">'+o.pos+'</div></div>').join('')+'</div>';
@@ -392,7 +436,7 @@ function rankHTML(){
   let max=Math.max(total(r[0].id),1),html=podiumHTML();
   html+=r.map((s,i)=>
    '<div class="rank-row"><span class="rank-pos">'+(i+1)+'º</span>'+
-   '<span class="rank-avatar">'+initials(s.name)+'</span>'+
+   avatarHTML(s,'rank-avatar')+
    '<span class="rank-info"><span class="rank-name'+(i===0?' first':'')+'">'+esc(s.name)+'</span>'+
    '<span class="rank-bar"><span style="width:'+Math.round(total(s.id)/max*100)+'%"></span></span></span>'+
    '<b class="rank-points">'+total(s.id)+'</b></div>').join('');
@@ -562,7 +606,7 @@ function render(){
     if(!screen){
       html+='<div class="class-layout"><div class="class-list"><h2>Alunos</h2>'+
        (students.length?students.map(s=>
-        '<div class="item student-row'+(selectedStudent===s.id?' selected':'')+'" onclick="openDialog(\''+s.id+'\')"><span style="flex:1">'+esc(s.name)+'</span>'+
+        '<div class="item student-row'+(selectedStudent===s.id?' selected':'')+'" onclick="openDialog(\''+s.id+'\')">'+avatarHTML(s,'rank-avatar')+'<span style="flex:1">'+esc(s.name)+'</span>'+
         '<button class="circle" aria-label="Adicionar ponto">+</button></div>').join('')
         :'<p>Nenhum aluno ainda.</p>')+
        '<p>O aluno entra criando a conta dele e usando o código da turma: <b>'+esc(klass.code||'')+'</b></p>'+
@@ -589,8 +633,13 @@ function render(){
   }
   if(tab_==='more'){
     if(!screen){
-      html+='<h2>Conta</h2>'+item(esc(m.name),'',
-        (m.role==='professor'?'Professor':'Aluno')+' • '+esc(klass.name));
+      html+='<h2>Conta</h2>'+
+       (m.avatar_url?'<img class="conta-foto" src="'+esc(m.avatar_url)+'" alt="">'
+                    :'<div class="conta-foto iniciais">'+initials(m.name)+'</div>')+
+       item(esc(m.name),'',
+        (m.role==='professor'?'Professor':'Aluno')+' • '+esc(klass.name))+
+       '<label class="botao-foto">Trocar foto<input type="file" accept="image/*" style="display:none" onchange="trocarFoto(this)"></label>'+
+       (m.avatar_url?'<button class="ghost" onclick="removerFoto()">Remover foto</button>':'');
       if(m.role==='professor'){
         html+=item('Código da turma','<b>'+esc(klass.code||'—')+'</b>',
                    'Compartilhe com os alunos para eles entrarem')+
