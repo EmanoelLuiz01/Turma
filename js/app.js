@@ -131,7 +131,8 @@ async function loadAdminData(){
 }
 
 async function loadData(){
-  klass=null;students=[];actions=[];history=[];teachers=[];
+  // Não zera klass/dados aqui: enquanto recarrega, a tela continua mostrando
+  // a turma atual em vez de piscar a tela de código (render com klass null).
   if(profile.role==='admin'){await loadAdminData();return;}
   if(profile.role==='professor'){
     let own=await sb.from('classes').select('*')
@@ -158,9 +159,11 @@ async function loadData(){
       let c=await sb.from('classes').select('*').eq('id',data[0].class_id).maybeSingle();
       if(c.error)throw c.error;
       klass=c.data;
+    }else{
+      klass=null;
     }
   }
-  if(!klass)return;
+  if(!klass){students=[];actions=[];history=[];teachers=[];return;}
   let [st,ac,hi]=await Promise.all([
     sb.from('students').select('*').eq('class_id',klass.id).order('created_at'),
     sb.from('point_types').select('*').eq('class_id',klass.id).order('created_at'),
