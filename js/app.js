@@ -602,8 +602,7 @@ function render(){
       }
       if(teachers.length)html+='<h2>Professores da turma</h2>'+
        teachers.map(t=>item(esc(t.name),'',t.papel==='dono'?'Professor responsável':'Professor')).join('');
-      html+='<button class="ghost" onclick="logout()">Sair</button>'+
-       '<p>Turma Pontos — dados salvos na nuvem (Supabase).</p>';
+      html+='<button class="ghost" onclick="logout()">Sair</button>';
     }
     if(screen==='joinclass'&&m.role==='professor'){
       html+=backBtn('Entrar em uma turma')+
