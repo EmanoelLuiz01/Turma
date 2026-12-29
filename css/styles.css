@@ -113,3 +113,9 @@ img.avatar,img.rank-avatar{object-fit:cover}
 
 /* Ondas verdes no topo do cadastro */
 .auth-wave{height:170px;margin:-8px -20px 6px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20600%20240%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2C0%20H330%20C300%2C70%20240%2C95%20185%2C125%20C120%2C160%2055%2C175%200%2C170%20Z%22%20fill%3D%22%23d9e8dc%22%2F%3E%3Cpath%20d%3D%22M0%2C0%20H360%20C330%2C60%20265%2C80%20205%2C108%20C135%2C140%2060%2C150%200%2C140%20Z%22%20fill%3D%22%233d7a4a%22%2F%3E%3Cpath%20d%3D%22M0%2C0%20H330%20C305%2C45%20245%2C62%20190%2C88%20C125%2C118%2055%2C125%200%2C112%20Z%22%20fill%3D%22%230a4d1e%22%2F%3E%3Cpath%20d%3D%22M0%2C150%20C80%2C158%20150%2C140%20215%2C108%20C285%2C74%20345%2C58%20430%2C62%22%20fill%3D%22none%22%20stroke%3D%22%23c2a15c%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E") left top/100% 100% no-repeat}
+
+/* Toque fora do painel do aluno fecha (celular) */
+.panel-backdrop{display:none}
+@media (max-width:760px){
+ .panel-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:19}
+}
