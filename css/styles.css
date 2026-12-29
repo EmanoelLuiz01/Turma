@@ -109,3 +109,7 @@ img.avatar,img.rank-avatar{object-fit:cover}
 .auth-logo{width:100%;height:auto;display:block;margin:0 auto 44px}
 .auth-btn{display:block;width:100%;background:#085c14;color:#fff;font-weight:800;letter-spacing:1.5px;font-size:17px;border:0;border-radius:999px;padding:19px;margin:0 0 18px;cursor:pointer}
 .auth-roles{text-align:right;color:#085c14;font-weight:700;letter-spacing:1px;font-size:14px;margin:56px 2px 0}
+
+
+/* Ondas verdes no topo do cadastro */
+.auth-wave{height:170px;margin:-8px -20px 6px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20600%20240%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2C0%20H330%20C300%2C70%20240%2C95%20185%2C125%20C120%2C160%2055%2C175%200%2C170%20Z%22%20fill%3D%22%23d9e8dc%22%2F%3E%3Cpath%20d%3D%22M0%2C0%20H360%20C330%2C60%20265%2C80%20205%2C108%20C135%2C140%2060%2C150%200%2C140%20Z%22%20fill%3D%22%233d7a4a%22%2F%3E%3Cpath%20d%3D%22M0%2C0%20H330%20C305%2C45%20245%2C62%20190%2C88%20C125%2C118%2055%2C125%200%2C112%20Z%22%20fill%3D%22%230a4d1e%22%2F%3E%3Cpath%20d%3D%22M0%2C150%20C80%2C158%20150%2C140%20215%2C108%20C285%2C74%20345%2C58%20430%2C62%22%20fill%3D%22none%22%20stroke%3D%22%23c2a15c%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E") left top/100% 100% no-repeat}
