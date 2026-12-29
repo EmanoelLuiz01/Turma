@@ -46,10 +46,14 @@ function erro(e,padrao){
 
 // ---------- Autenticação ----------
 function authTab(t){
+  $('authHome').classList.add('hidden');
   $('loginForm').classList.toggle('hidden',t!=='login');
   $('regForm').classList.toggle('hidden',t!=='reg');
-  $('segLogin').classList.toggle('on',t==='login');
-  $('segReg').classList.toggle('on',t==='reg');
+}
+function authHome(){
+  $('authHome').classList.remove('hidden');
+  $('loginForm').classList.add('hidden');
+  $('regForm').classList.add('hidden');
 }
 async function login(){
   let email=$('loginEmail').value.trim().toLowerCase(),pass=$('loginPass').value;
@@ -527,6 +531,7 @@ function render(){
   $('auth').classList.toggle('hidden',!!m);
   $('app').classList.toggle('hidden',!m);
   $('logoutBtn').classList.toggle('hidden',!m);
+  $('topBar').classList.toggle('hidden',!m);
   $('subtitle').textContent=m&&klass?klass.name:'Turma Pontos';
   if(!m){$('nav').classList.add('hidden');$('dialog').innerHTML='';return;}
   if(m.role==='admin'){renderAdmin();return;}
