@@ -618,7 +618,7 @@ function render(){
        '<button class="ghost" onclick="goJoinClass()">Entrar em uma turma</button></div>';
       if(selectedStudent){
         let s=students.find(x=>x.id===selectedStudent);
-        if(s)html+='<aside class="side-panel">'+
+        if(s)html+='<div class="panel-backdrop" onclick="closeDialog()"></div><aside class="side-panel">'+
          '<div class="sheet-head" style="margin-top:18px"><b>'+esc(s.name)+'</b><button class="close" onclick="closeDialog()">×</button></div>'+
          '<div class="panel-points">'+total(s.id)+'</div><p style="margin:0">pontos acumulados</p>'+
          '<h2>Adicionar ponto</h2>'+
