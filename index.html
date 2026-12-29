@@ -4,22 +4,28 @@
 <title>Jovens na EBD — Turma Pontos</title>
 <link rel="stylesheet" href="css/styles.css"></head><body>
 
-<div class="top"><div><b>#JOVENS NA EBD</b><span class="brand-sub">BEREANOS | ROSA DE SARON</span><span id="subtitle">Turma Pontos</span></div>
+<div class="top" id="topBar"><div><b>#JOVENS NA EBD</b><span class="brand-sub">BEREANOS | ROSA DE SARON</span><span id="subtitle">Turma Pontos</span></div>
 <button class="link hidden" id="logoutBtn" onclick="logout()">Sair</button></div>
 
 <main>
 <section id="loading"><p style="text-align:center;padding:80px 0">Carregando…</p></section>
 
 <section id="auth" class="hidden">
-  <div class="seg"><button id="segLogin" class="on" onclick="authTab('login')">Entrar</button>
-  <button id="segReg" onclick="authTab('reg')">Criar conta</button></div>
-  <div id="loginForm">
+  <div id="authHome">
+    <img class="auth-logo" src="img/logo-jovens-ebd.webp" alt="#Jovens na EBD — Bereanos | Rosa de Saron">
+    <button class="auth-btn" onclick="authTab('login')">ENTRAR</button>
+    <button class="auth-btn" onclick="authTab('reg')">CRIAR CONTA</button>
+    <p class="auth-roles">ALUNO&nbsp;&nbsp;|&nbsp;&nbsp;PROFESSOR</p>
+  </div>
+  <div id="loginForm" class="hidden">
+    <button class="back" onclick="authHome()">‹ Voltar</button>
     <label>E-mail</label><input id="loginEmail" type="email" placeholder="Seu e-mail" autocomplete="email">
     <label>Senha</label><input id="loginPass" type="password" placeholder="Sua senha" autocomplete="current-password">
     <button onclick="login()">Entrar</button>
     <p>Os dados ficam salvos na nuvem: professor e alunos veem os mesmos pontos em qualquer aparelho.</p>
   </div>
   <div id="regForm" class="hidden">
+    <button class="back" onclick="authHome()">‹ Voltar</button>
     <label>Nome completo</label><input id="regName" placeholder="Seu nome" autocomplete="name">
     <label>E-mail</label><input id="regEmail" type="email" placeholder="Seu e-mail" autocomplete="email">
     <p>Obs.: não use seu e-mail real. Invente um e-mail só para o app (ex.: seunome@ebd.com) e guarde ele junto com a senha, porque é com ele que você entra — se esquecer, não tem como recuperar por e-mail.</p>
