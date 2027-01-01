@@ -119,3 +119,9 @@ img.avatar,img.rank-avatar{object-fit:cover}
 @media (max-width:760px){
  .panel-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:19}
 }
+
+/* Olhinho para ver a senha */
+.pass-wrap{position:relative}
+.pass-wrap input{padding-right:48px}
+.pass-wrap .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;margin:0;padding:0;background:none;color:#6b7280;display:flex;align-items:center;justify-content:center}
+.pass-wrap .eye.on{color:#085c14}
