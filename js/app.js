@@ -66,6 +66,7 @@ async function register(){
   let name=$('regName').value.trim(),email=$('regEmail').value.trim().toLowerCase(),
       pass=$('regPass').value,role=$('regRole').value;
   if(!name||!email||!pass)return toast('Preencha nome, e-mail e senha.');
+  if(!/^[a-z0-9._-]+@ebd\.com$/.test(email))return toast('Use um e-mail no formato seunome@ebd.com.');
   if(pass.length<6)return toast('A senha precisa ter pelo menos 6 caracteres.');
   let {data,error}=await sb.auth.signUp({
     email,password:pass,
