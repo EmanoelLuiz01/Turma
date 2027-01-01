@@ -55,6 +55,7 @@ function authHome(){
   $('loginForm').classList.add('hidden');
   $('regForm').classList.add('hidden');
 }
+function togglePass(id,btn){let i=$(id),show=i.type==='password';i.type=show?'text':'password';btn.setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha');btn.classList.toggle('on',show);i.focus()}
 async function login(){
   let email=$('loginEmail').value.trim().toLowerCase(),pass=$('loginPass').value;
   if(!email||!pass)return toast('Preencha e-mail e senha.');
