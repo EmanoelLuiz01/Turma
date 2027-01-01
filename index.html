@@ -19,7 +19,7 @@
   </div>
   <div id="loginForm" class="hidden">
     <button class="back" onclick="authHome()">‹ Voltar</button>
-    <label>E-mail</label><input id="loginEmail" type="email" placeholder="Seu e-mail" autocomplete="email">
+    <label>E-mail</label><input id="loginEmail" type="email" oninput="this.value=this.value.replace(/\s+/g,'')" placeholder="Seu e-mail" autocomplete="email">
     <label>Senha</label><div class="pass-wrap"><input id="loginPass" type="password" placeholder="Sua senha" autocomplete="current-password"><button type="button" class="eye" aria-label="Mostrar senha" onclick="togglePass('loginPass',this)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></div>
     <button onclick="login()">Entrar</button>
     <p>Os dados ficam salvos na nuvem: professor e alunos veem os mesmos pontos em qualquer aparelho.</p>
@@ -28,7 +28,7 @@
     <div class="auth-wave" aria-hidden="true"></div>
     <button class="back" onclick="authHome()">‹ Voltar</button>
     <label>Nome completo</label><input id="regName" placeholder="Seu nome" autocomplete="name">
-    <label>E-mail</label><input id="regEmail" type="email" placeholder="seunome@ebd.com" autocomplete="email">
+    <label>E-mail</label><input id="regEmail" type="email" oninput="this.value=this.value.replace(/\s+/g,'')" placeholder="seunome@ebd.com" autocomplete="email">
     <p>Obs.: não use seu e-mail real. Invente um e-mail só para o app (ex.: seunome@ebd.com) e guarde ele junto com a senha, porque é com ele que você entra — se esquecer, não tem como recuperar por e-mail.</p>
     <label>Senha</label><div class="pass-wrap"><input id="regPass" type="password" placeholder="Crie uma senha" autocomplete="new-password"><button type="button" class="eye" aria-label="Mostrar senha" onclick="togglePass('regPass',this)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></div>
     <label>Eu sou</label>
