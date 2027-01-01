@@ -60,6 +60,7 @@ function togglePass(id,btn){let i=$(id),show=i.type==='password';i.type=show?'te
 async function login(){
   let email=$('loginEmail').value.trim().toLowerCase(),pass=$('loginPass').value;
   if(!email||!pass)return toast('Preencha e-mail e senha.');
+  if(!/^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)&&email!=='adminebd@admin')return toast('E-mail em formato inválido.');
   let {error}=await sb.auth.signInWithPassword({email,password:pass});
   if(error)return erro(error);
   await boot();
@@ -69,6 +70,7 @@ async function register(){
       pass=$('regPass').value,role=$('regRole').value;
   if(!name||!email||!pass)return toast('Preencha nome, e-mail e senha.');
   if(!/^[a-z0-9._-]+@ebd\.com$/.test(email))return toast('Use um e-mail no formato seunome@ebd.com.');
+  if(/[<>{}]/.test(name))return toast('O nome não pode ter símbolos como < > { }.');
   if(pass.length<6)return toast('A senha precisa ter pelo menos 6 caracteres.');
   let {data,error}=await sb.auth.signUp({
     email,password:pass,
