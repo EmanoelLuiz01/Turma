@@ -68,7 +68,7 @@ async function login(){
 }
 async function register(){
   let name=$('regName').value.trim(),email=$('regEmail').value.trim().toLowerCase(),
-      pass=$('regPass').value,role=$('regRole').value;
+      pass=$('regPass').value,role='aluno';
   if(!name||!email||!pass)return toast('Preencha nome, e-mail e senha.');
   if(!/^[a-z0-9._-]+@ebd\.com$/.test(email))return toast('Use um e-mail no formato seunome@ebd.com.');
   if(/[<>{}]/.test(name))return toast('O nome não pode ter símbolos como < > { }.');
@@ -101,7 +101,7 @@ async function ensureProfile(user){
   let meta=user.user_metadata||{};
   let novo={id:user.id,
             name:meta.name||(user.email||'').split('@')[0]||'Sem nome',
-            role:meta.role==='professor'?'professor':'aluno'};
+            role:'aluno'};
   let r=await sb.from('profiles').insert(novo).select().single();
   if(r.error)throw r.error;
   return r.data;
