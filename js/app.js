@@ -691,7 +691,6 @@ function render(){
     }
     if(screen==='criaraluno'&&m.role==='professor'&&klass.code==='WWPU8D'){
       html+=backBtn('Criar aluno')+
-       '<p>Para aluno sem celular. É só o nome — ele entra no ranking e recebe pontos normalmente.</p>'+
        '<label>Nome do aluno</label><input id="novoAlunoNome" placeholder="Ex.: Maria Clara">'+
        '<button onclick="criarAlunoManual()">Criar aluno</button>';
     }
