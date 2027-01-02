@@ -241,6 +241,15 @@ async function joinClassAsTeacher(){
   toast('Você entrou como professor da turma '+(klass?klass.name:'')+'!');
 }
 
+async function criarAlunoManual(){
+  let nome=$('novoAlunoNome').value.trim();
+  if(!nome)return toast('Digite o nome do aluno.');
+  if(/[<>]/.test(nome))return toast('Use só o nome, sem símbolos.');
+  let {error}=await sb.from('students').insert({class_id:klass.id,name:nome});
+  if(error)return erro(error,'Não consegui criar o aluno.');
+  screen=null;await refresh();
+  toast('Aluno '+nome+' criado na turma!');
+}
 function goJoinClass(){tab_='more';screen='joinclass';render();window.scrollTo(0,0)}
 function copyCode(){
   let code=createdClass?createdClass.code:(klass?klass.code:'');
@@ -660,7 +669,9 @@ function render(){
         html+=item('Código da turma','<b>'+esc(klass.code||'—')+'</b>',
                    'Compartilhe com os alunos para eles entrarem')+
          item('Nome da turma','›',esc(klass.name),'openScreen(\'classname\')')+
-         item('Entrar em uma turma','›','Usar o código de outra turma','openScreen(\'joinclass\')');
+         (klass.code==='WWPU8D'
+           ?item('Criar aluno','›','Aluno sem celular, só o nome','openScreen(\'criaraluno\')')
+           :item('Entrar em uma turma','›','Usar o código de outra turma','openScreen(\'joinclass\')'));
         if(myClasses.length>1)html+='<h2>Minhas turmas</h2>'+
          myClasses.map(c=>item(esc(c.name),c.id===klass.id?'<b>Atual</b>':'›',
            'Código '+esc(c.code||''),c.id===klass.id?'':"switchClass('"+c.id+"')")).join('');
@@ -677,6 +688,12 @@ function render(){
        '<p>Digite o código da turma para entrar como professor dela também.</p>'+
        '<label>Código da turma</label><input id="joinTeacherCode" placeholder="Ex.: ABC123" style="text-transform:uppercase">'+
        '<button onclick="joinClassAsTeacher()">Entrar na turma</button>';
+    }
+    if(screen==='criaraluno'&&m.role==='professor'&&klass.code==='WWPU8D'){
+      html+=backBtn('Criar aluno')+
+       '<p>Para aluno sem celular. É só o nome — ele entra no ranking e recebe pontos normalmente.</p>'+
+       '<label>Nome do aluno</label><input id="novoAlunoNome" placeholder="Ex.: Maria Clara">'+
+       '<button onclick="criarAlunoManual()">Criar aluno</button>';
     }
     if(screen==='classname'&&m.role==='professor'){
       html+=backBtn('Nome da turma')+
