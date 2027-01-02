@@ -247,7 +247,7 @@ async function criarAlunoManual(){
   if(/[<>]/.test(nome))return toast('Use só o nome, sem símbolos.');
   let {error}=await sb.from('students').insert({class_id:klass.id,name:nome});
   if(error)return erro(error,'Não consegui criar o aluno.');
-  screen=null;await refresh();
+  screen=null;tab_='class';await refresh();
   toast('Aluno '+nome+' criado na turma!');
 }
 function goJoinClass(){tab_='more';screen='joinclass';render();window.scrollTo(0,0)}
@@ -633,7 +633,9 @@ function render(){
         '<button class="circle" aria-label="Adicionar ponto">+</button></div>').join('')
         :'<p>Nenhum aluno ainda.</p>')+
        '<p>O aluno entra criando a conta dele e usando o código da turma: <b>'+esc(klass.code||'')+'</b></p>'+
-       '<button class="ghost" onclick="goJoinClass()">Entrar em uma turma</button></div>';
+       (klass.code==='WWPU8D'
+         ?'<button class="ghost" onclick="openScreen(\'criaraluno\')">Criar aluno</button></div>'
+         :'<button class="ghost" onclick="goJoinClass()">Entrar em uma turma</button></div>');
       if(selectedStudent){
         let s=students.find(x=>x.id===selectedStudent);
         if(s)html+='<div class="panel-backdrop" onclick="closeDialog()"></div><aside class="side-panel">'+
@@ -654,6 +656,11 @@ function render(){
       html+='</div>';
     }
   }
+  if(tab_==='class'&&screen==='criaraluno'&&m.role==='professor'&&klass.code==='WWPU8D'){
+    html=backBtn('Criar aluno')+
+     '<label>Nome do aluno</label><input id="novoAlunoNome" placeholder="Ex.: Maria Clara">'+
+     '<button onclick="criarAlunoManual()">Criar aluno</button>';
+  }
   if(tab_==='more'){
     if(!screen){
       html+='<h2>Conta</h2>'+
@@ -669,9 +676,7 @@ function render(){
         html+=item('Código da turma','<b>'+esc(klass.code||'—')+'</b>',
                    'Compartilhe com os alunos para eles entrarem')+
          item('Nome da turma','›',esc(klass.name),'openScreen(\'classname\')')+
-         (klass.code==='WWPU8D'
-           ?item('Criar aluno','›','Aluno sem celular, só o nome','openScreen(\'criaraluno\')')
-           :item('Entrar em uma turma','›','Usar o código de outra turma','openScreen(\'joinclass\')'));
+         item('Entrar em uma turma','›','Usar o código de outra turma','openScreen(\'joinclass\')');
         if(myClasses.length>1)html+='<h2>Minhas turmas</h2>'+
          myClasses.map(c=>item(esc(c.name),c.id===klass.id?'<b>Atual</b>':'›',
            'Código '+esc(c.code||''),c.id===klass.id?'':"switchClass('"+c.id+"')")).join('');
