@@ -538,7 +538,10 @@ function render(){
   $('app').classList.toggle('hidden',!m);
   $('logoutBtn').classList.toggle('hidden',!m);
   $('topBar').classList.toggle('hidden',!m);
-  $('subtitle').textContent=m&&klass?klass.name:'Turma Pontos';
+  let salaME=m&&klass&&klass.code==='WWPU8D';
+  $('brandSub').textContent=salaME?'MOISÉS E ESTER':'BEREANOS | ROSA DE SARON';
+  $('subtitle').textContent=salaME?'':(m&&klass?klass.name:'Turma Pontos');
+  $('subtitle').classList.toggle('hidden',!!salaME);
   if(!m){$('nav').classList.add('hidden');$('dialog').innerHTML='';return;}
   if(m.role==='admin'){renderAdmin();return;}
 
